@@ -49,12 +49,15 @@ class ReplayBuffer:
                 if n <= 0:
                     continue
                 if n < item.frames.shape[0]:
-                    if self.strategy == "adaptive":
+                    if self.strategy in ("adaptive", "motion", "diversity"):
                         # Convert normalized RGB tensors back to uint8 RGB for the selector.
                         arr = item.frames.detach().cpu().numpy().transpose(0, 2, 3, 1)
                         mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
                         std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
-                        rgb = [np.clip((frame * std + mean) * 255.0, 0, 255).astype(np.uint8) for frame in arr]
+                        rgb = [
+                            np.clip((frame * std + mean) * 255.0, 0, 255).astype(np.uint8)
+                            for frame in arr
+                        ]
                         if self.strategy == "motion":
                             indices = motion_indices(rgb, n)
                         elif self.strategy == "diversity":
