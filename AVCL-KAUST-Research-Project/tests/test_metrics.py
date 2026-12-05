@@ -31,6 +31,6 @@ def test_metrics_reject_out_of_range_task_index(task):
 
 def test_metrics_handle_missing_history_values():
     matrix = np.array([[.8, np.nan], [np.nan, .7]])
-    assert np.isnan(average_accuracy(matrix, 0)) is False
+    assert not np.isnan(average_accuracy(matrix, 0))
     assert forgetting(matrix, 1) == 0.0
     assert backward_transfer(matrix, 1) == 0.0
