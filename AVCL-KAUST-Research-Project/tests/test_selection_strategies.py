@@ -36,3 +36,11 @@ def test_selectors_return_all_frames_when_budget_is_large():
     frames = _frames(4)
     assert motion_indices(frames, 8) == [0, 1, 2, 3]
     assert diversity_indices(frames, 8) == [0, 1, 2, 3]
+
+@pytest.mark.parametrize("selector", [uniform_indices, motion_indices, diversity_indices, adaptive_indices])
+def test_selectors_are_reproducible_for_identical_inputs(selector):
+    frames = _frames(8)
+    first = selector(8, 3) if selector is uniform_indices else selector(frames, 3)
+    second = selector(8, 3) if selector is uniform_indices else selector(frames, 3)
+
+    assert first == second
