@@ -1,10 +1,19 @@
-
 from __future__ import annotations
 import numpy as np
 
 
+def _validate_budget(budget: int) -> int:
+    """Return a valid frame budget or raise a consistent ValueError."""
+    if isinstance(budget, (bool, np.bool_)) or not isinstance(budget, (int, np.integer)):
+        raise ValueError("budget must be a non-negative integer.")
+    if budget < 0:
+        raise ValueError("budget must be a non-negative integer.")
+    return int(budget)
+
+
 def uniform_indices(n_frames: int, budget: int) -> list[int]:
-    if n_frames <= 0 or budget <= 0:
+    budget = _validate_budget(budget)
+    if n_frames <= 0 or budget == 0:
         return []
     if n_frames <= budget:
         return list(range(n_frames))
@@ -12,7 +21,8 @@ def uniform_indices(n_frames: int, budget: int) -> list[int]:
 
 
 def random_indices(n_frames: int, budget: int, rng=None) -> list[int]:
-    if n_frames <= 0 or budget <= 0:
+    budget = _validate_budget(budget)
+    if n_frames <= 0 or budget == 0:
         return []
     if n_frames <= budget:
         return list(range(n_frames))
@@ -34,8 +44,9 @@ def _features(frames):
 
 
 def _greedy(frames, budget, use_motion=True, use_diversity=True, use_coverage=True):
+    budget = _validate_budget(budget)
     n = len(frames)
-    if n <= 0 or budget <= 0:
+    if n <= 0 or budget == 0:
         return []
     if n <= budget:
         return list(range(n))
@@ -72,8 +83,9 @@ def diversity_indices(frames, budget):
 def adaptive_indices(frames, budget, motion_weight=0.4,
                      diversity_weight=0.4, coverage_weight=0.2):
     """Combined motion, visual diversity, and temporal coverage selection."""
+    budget = _validate_budget(budget)
     n = len(frames)
-    if n <= 0 or budget <= 0:
+    if n <= 0 or budget == 0:
         return []
     if n <= budget:
         return list(range(n))
