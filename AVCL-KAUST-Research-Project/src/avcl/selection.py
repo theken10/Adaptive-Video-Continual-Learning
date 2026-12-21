@@ -72,10 +72,17 @@ def adaptive_indices(frames, budget, motion_weight=0.4,
                      diversity_weight=0.4, coverage_weight=0.2):
     """Combined motion, visual diversity, and temporal coverage selection."""
     weights = np.asarray(
-        [motion_weight, diversity_weight, coverage_weight], dtype=np.float32
+        [motion_weight, diversity_weight, coverage_weight], dtype=np.float64
     )
-    if not np.all(np.isfinite(weights)) or np.any(weights < 0) or weights.sum() <= 0:
+    if not np.all(np.isfinite(weights)) or np.any(weights < 0):
         raise ValueError("Weights must be finite, non-negative, and sum to > 0.")
+
+    # Scale before summing so valid finite inputs cannot overflow (or all
+    # underflow to zero) merely because of their magnitude.
+    max_weight = float(np.max(weights))
+    if max_weight <= 0:
+        raise ValueError("Weights must be finite, non-negative, and sum to > 0.")
+    weights /= max_weight
     weights /= weights.sum()
 
     n = len(frames)
