@@ -65,3 +65,28 @@ def test_adaptive_preserves_early_returns_for_valid_weights(frames, budget):
     assert adaptive_indices(frames, budget) == (
         [] if not frames or budget <= 0 else list(range(len(frames)))
     )
+
+
+@pytest.mark.parametrize(
+    "weights",
+    [
+        (1e308, 1e308, 1e308),
+        (1e-320, 1e-320, 1e-320),
+    ],
+)
+def test_adaptive_normalizes_extreme_finite_weights_like_equivalent_weights(weights):
+    frames = [
+        np.full((4, 4, 3), value, dtype=np.uint8)
+        for value in (0, 10, 30, 80, 120, 180, 240)
+    ]
+
+    expected = adaptive_indices(frames, 3)
+    actual = adaptive_indices(
+        frames,
+        3,
+        motion_weight=weights[0],
+        diversity_weight=weights[1],
+        coverage_weight=weights[2],
+    )
+
+    assert actual == expected
