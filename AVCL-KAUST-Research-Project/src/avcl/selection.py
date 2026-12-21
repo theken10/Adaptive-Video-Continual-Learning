@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 import numpy as np
 
@@ -72,17 +71,18 @@ def diversity_indices(frames, budget):
 def adaptive_indices(frames, budget, motion_weight=0.4,
                      diversity_weight=0.4, coverage_weight=0.2):
     """Combined motion, visual diversity, and temporal coverage selection."""
-    n = len(frames)
-    if n <= 0 or budget <= 0:
-        return []
-    if n <= budget:
-        return list(range(n))
     weights = np.asarray(
         [motion_weight, diversity_weight, coverage_weight], dtype=np.float32
     )
     if not np.all(np.isfinite(weights)) or np.any(weights < 0) or weights.sum() <= 0:
         raise ValueError("Weights must be finite, non-negative, and sum to > 0.")
     weights /= weights.sum()
+
+    n = len(frames)
+    if n <= 0 or budget <= 0:
+        return []
+    if n <= budget:
+        return list(range(n))
 
     motion, desc = _features(frames)
     selected = [0, n-1] if budget >= 2 else [0]
