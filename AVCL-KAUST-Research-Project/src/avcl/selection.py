@@ -41,7 +41,6 @@ def _greedy(frames, budget, use_motion=True, use_diversity=True, use_coverage=Tr
 
     motion, desc = _features(frames)
     selected = [0, n-1] if budget >= 2 else [0]
-
     while len(selected) < budget:
         candidates = [i for i in range(n) if i not in selected]
         scores = []
@@ -71,9 +70,14 @@ def diversity_indices(frames, budget):
 def adaptive_indices(frames, budget, motion_weight=0.4,
                      diversity_weight=0.4, coverage_weight=0.2):
     """Combined motion, visual diversity, and temporal coverage selection."""
-    weights = np.asarray(
-        [motion_weight, diversity_weight, coverage_weight], dtype=np.float64
-    )
+    raw_weights = (motion_weight, diversity_weight, coverage_weight)
+    if any(
+        isinstance(value, (bool, np.bool_))
+        or not isinstance(value, (int, float, np.integer, np.floating))
+        for value in raw_weights
+    ):
+        raise ValueError("Weights must be real numeric values, not booleans.")
+    weights = np.asarray(raw_weights, dtype=np.float64)
     if not np.all(np.isfinite(weights)) or np.any(weights < 0):
         raise ValueError("Weights must be finite, non-negative, and sum to > 0.")
 
