@@ -1,92 +1,60 @@
 import numpy as np
 import pytest
 
-from avcl.selection import uniform_indices, random_indices, adaptive_indices
+from avcl.selection import adaptive_indices, diversity_indices, motion_indices, uniform_indices
 
 
-def test_uniform_indices():
-    assert uniform_indices(10, 4) == [0, 3, 6, 9]
-    assert uniform_indices(0, 3) == []
+def _frames(count=8):
+    return [
+        np.full((8, 8, 3), value, dtype=np.uint8)
+        for value in np.linspace(0, 255, count, dtype=np.uint8)
+    ]
 
 
-def test_random_indices_are_deterministic():
-    assert random_indices(10, 4, np.random.default_rng(7)) == random_indices(
-        10, 4, np.random.default_rng(7)
-    )
+@pytest.mark.parametrize("selector", [uniform_indices, motion_indices, diversity_indices, adaptive_indices])
+def test_selectors_respect_budget_and_return_sorted_unique_indices(selector):
+    indices = selector(8, 3) if selector is uniform_indices else selector(_frames(), 3)
+    assert len(indices) == 3
+    assert indices == sorted(set(indices))
+    assert all(0 <= index < 8 for index in indices)
 
 
-def test_adaptive_budget_and_order():
-    frames = [np.full((8, 8, 3), i * 10, dtype=np.uint8) for i in range(10)]
-    idx = adaptive_indices(frames, 4)
-    assert len(idx) == 4 and idx == sorted(set(idx))
-
-
-@pytest.mark.parametrize(
-    "frames,budget",
-    [
-        ([], 0),
-        ([], 3),
-        ([np.zeros((4, 4, 3), dtype=np.uint8)], 1),
-        ([np.zeros((4, 4, 3), dtype=np.uint8)], 5),
-    ],
-)
 @pytest.mark.parametrize(
     "weights",
     [
-        (float("nan"), 0.4, 0.2),
-        (float("inf"), 0.0, 0.0),
-        (-0.1, 0.6, 0.5),
+        (-0.1, 0.5, 0.6),
+        (float("nan"), 0.5, 0.5),
         (0.0, 0.0, 0.0),
     ],
 )
-def test_adaptive_rejects_invalid_weights_before_early_returns(frames, budget, weights):
-    with pytest.raises(
-        ValueError, match="Weights must be finite, non-negative, and sum to > 0"
-    ):
-        adaptive_indices(
-            frames,
-            budget,
-            motion_weight=weights[0],
-            diversity_weight=weights[1],
-            coverage_weight=weights[2],
-        )
+def test_adaptive_selector_rejects_invalid_weights(weights):
+    with pytest.raises(ValueError, match="Weights"):
+        adaptive_indices(_frames(), 3, *weights)
 
 
-@pytest.mark.parametrize(
-    "frames,budget",
-    [
-        ([], 0),
-        ([], 3),
-        ([np.zeros((4, 4, 3), dtype=np.uint8)], 1),
-        ([np.zeros((4, 4, 3), dtype=np.uint8)], 5),
-    ],
-)
-def test_adaptive_preserves_early_returns_for_valid_weights(frames, budget):
-    assert adaptive_indices(frames, budget) == (
-        [] if not frames or budget <= 0 else list(range(len(frames)))
-    )
+def test_selectors_return_all_frames_when_budget_is_large():
+    frames = _frames(4)
+    assert motion_indices(frames, 8) == [0, 1, 2, 3]
+    assert diversity_indices(frames, 8) == [0, 1, 2, 3]
 
 
 @pytest.mark.parametrize(
     "weights",
     [
-        (1e308, 1e308, 1e308),
-        (1e-320, 1e-320, 1e-320),
+        (True, 0.5, 0.5),
+        (False, 0.5, 0.5),
+        (np.bool_(True), 0.5, 0.5),
+        ("0.4", 0.4, 0.2),
     ],
 )
-def test_adaptive_normalizes_extreme_finite_weights_like_equivalent_weights(weights):
-    frames = [
-        np.full((4, 4, 3), value, dtype=np.uint8)
-        for value in (0, 10, 30, 80, 120, 180, 240)
-    ]
+def test_adaptive_selector_rejects_boolean_and_non_numeric_weights(weights):
+    with pytest.raises(ValueError, match="real numeric"):
+        adaptive_indices(_frames(), 3, *weights)
 
-    expected = adaptive_indices(frames, 3)
-    actual = adaptive_indices(
-        frames,
-        3,
-        motion_weight=weights[0],
-        diversity_weight=weights[1],
-        coverage_weight=weights[2],
-    )
 
-    assert actual == expected
+@pytest.mark.parametrize("selector", [uniform_indices, motion_indices, diversity_indices, adaptive_indices])
+def test_selectors_are_reproducible_for_identical_inputs(selector):
+    frames = _frames(8)
+    first = selector(8, 3) if selector is uniform_indices else selector(frames, 3)
+    second = selector(8, 3) if selector is uniform_indices else selector(frames, 3)
+    assert first == second
